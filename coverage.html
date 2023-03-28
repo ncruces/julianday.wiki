@@ -1,0 +1,227 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>julianday: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/ncruces/julianday/julianday.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Package julianday provides Time to Julian day conversions.
+package julianday
+
+import (
+        "bytes"
+        "errors"
+        "math"
+        "strconv"
+        "time"
+)
+
+const secs_per_day = 86_400
+const nsec_per_sec = 1_000_000_000
+const nsec_per_day = nsec_per_sec * secs_per_day
+const epoch_days = 2_440_587
+const epoch_secs = secs_per_day / 2
+
+func jd(t time.Time) (day, nsec int64) <span class="cov8" title="1">{
+        sec := t.Unix()
+        // guaranteed not to overflow
+        day, sec = sec/secs_per_day+epoch_days, sec%secs_per_day+epoch_secs
+        return day, sec*nsec_per_sec + int64(t.Nanosecond())
+}</span>
+
+// Date returns the Julian day number for t,
+// and the nanosecond offset within that day,
+// in the range [0, 86399999999999].
+func Date(t time.Time) (day, nsec int64) <span class="cov8" title="1">{
+        day, nsec = jd(t)
+        switch </span>{
+        case nsec &lt; 0:<span class="cov8" title="1">
+                day -= 1
+                nsec += nsec_per_day</span>
+        case nsec &gt;= nsec_per_day:<span class="cov8" title="1">
+                day += 1
+                nsec -= nsec_per_day</span>
+        }
+        <span class="cov8" title="1">return day, nsec</span>
+}
+
+// Float returns the Julian date for t as a float64.
+//
+// In the XXI century, this has submillisecond precision.
+func Float(t time.Time) float64 <span class="cov8" title="1">{
+        day, nsec := jd(t)
+        // converting day and nsec to float64 is exact
+        return float64(day) + float64(nsec)/nsec_per_day
+}</span>
+
+// Format returns the Julian date for t as a string.
+//
+// This has nanosecond precision.
+func Format(t time.Time) string <span class="cov8" title="1">{
+        var buf [32]byte
+        return string(AppendFormat(buf[:0], t))
+}</span>
+
+// AppendFormat is like Format but appends the textual representation to dst
+// and returns the extended buffer.
+func AppendFormat(dst []byte, t time.Time) []byte <span class="cov8" title="1">{
+        day, nsec := Date(t)
+        if day &lt; 0 &amp;&amp; nsec != 0 </span><span class="cov8" title="1">{
+                dst = append(dst, '-')
+                day = ^day
+                nsec = nsec_per_day - nsec
+        }</span>
+        <span class="cov8" title="1">var buf [20]byte
+        dst = strconv.AppendInt(dst, day, 10)
+        frac := strconv.AppendFloat(buf[:0], float64(nsec)/nsec_per_day, 'f', 15, 64)
+        return append(dst, bytes.TrimRight(frac[1:], ".0")...)</span>
+}
+
+// Time returns the UTC Time corresponding to the Julian day number
+// and nanosecond offset within that day.
+// Not all day values have a corresponding time value.
+func Time(day, nsec int64) time.Time <span class="cov8" title="1">{
+        return time.Unix((day-epoch_days)*secs_per_day-epoch_secs, nsec).UTC()
+}</span>
+
+// FloatTime returns the UTC Time corresponding to a Julian date.
+// Not all date values have a corresponding time value.
+//
+// In the XXI century, this has submillisecond precision.
+func FloatTime(date float64) time.Time <span class="cov8" title="1">{
+        day, frac := math.Modf(date)
+        nsec := math.Floor(frac * nsec_per_day)
+        return Time(int64(day), int64(nsec))
+}</span>
+
+// Parse parses a formatted Julian date and returns the UTC Time it represents.
+//
+// This has nanosecond precision.
+func Parse(s string) (time.Time, error) <span class="cov8" title="1">{
+        digits := 0
+        dot := len(s)
+        for i, b := range []byte(s) </span><span class="cov8" title="1">{
+                if '0' &lt;= b &amp;&amp; b &lt;= '9' </span><span class="cov8" title="1">{
+                        digits++
+                        continue</span>
+                }
+                <span class="cov8" title="1">if b == '.' &amp;&amp; i &lt; dot </span><span class="cov8" title="1">{
+                        dot = i
+                        continue</span>
+                }
+                <span class="cov8" title="1">if (b == '+' || b == '-') &amp;&amp; i == 0 </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">return time.Time{}, errors.New("julianday: invalid syntax")</span>
+        }
+        <span class="cov8" title="1">if digits == 0 </span><span class="cov8" title="1">{
+                return time.Time{}, errors.New("julianday: invalid syntax")
+        }</span>
+
+        <span class="cov8" title="1">day, err := strconv.ParseInt(s[:dot], 10, 64)
+        if err != nil &amp;&amp; dot &gt; 0 </span><span class="cov8" title="1">{
+                return time.Time{}, errors.New("julianday: value out of range")
+        }</span>
+        <span class="cov8" title="1">frac, _ := strconv.ParseFloat(s[dot:], 64)
+        nsec := int64(math.Round(frac * nsec_per_day))
+        if s[0] == '-' </span><span class="cov8" title="1">{
+                nsec = -nsec
+        }</span>
+        <span class="cov8" title="1">return Time(day, nsec), nil</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
